@@ -3,8 +3,8 @@ import json
 import os
 
 BASE_URL = "http://localhost:8000"
-USERNAME = "david"
-PASSWORD = "FarmWorker#2026"
+USERNAME = "alice_brown"
+PASSWORD = "MR4tUb8twpvqDpR_"
 
 print(f"Logging in as {USERNAME}...")
 login_response = requests.post(f"{BASE_URL}/login", json={"username": USERNAME, "password": PASSWORD})

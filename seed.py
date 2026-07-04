@@ -1,81 +1,74 @@
-import database
-from models import Base, User, Task
-from auth import get_password_hash
-from sqlalchemy.orm import Session
-import uuid
+import secrets
+import sys
 
-# Create tables
-Base.metadata.create_all(bind=database.engine)
+from app.database import SessionLocal
+from app.domain.auth.service import get_password_hash
+from app.domain.tasks.models import Task
+from app.domain.users.models import User
 
-# Seed data
-def seed_database():
-    db = database.SessionLocal()
-    
-    # Check if we already have users
-    if db.query(User).first():
-        print("Database already seeded!")
-        return
+USERS = [
+    {"id": "u1", "username": "john_doe",      "name": "John Doe",      "role": "owner"},
+    {"id": "u2", "username": "jane_smith",     "name": "Jane Smith",    "role": "admin"},
+    {"id": "u3", "username": "bob_jones",      "name": "Bob Jones",     "role": "manager"},
+    {"id": "u4", "username": "alice_brown",    "name": "Alice Brown",   "role": "employee"},
+    {"id": "u5", "username": "charlie_davis",  "name": "Charlie Davis", "role": "employee"},
+]
 
-    # Use a generic hashed default for seeded test users. 
-    # Real random passwords should be generated and emailed in production.
-    default_emp_pass = get_password_hash("FarmWorker#2026")
-    default_mgr_pass = get_password_hash("Manager!Secure2026")
+TASKS = [
+    {"id": "t1", "title": "Feed livestock",   "category": "Livestock",    "assigned_to": "u4"},
+    {"id": "t2", "title": "Water crops",       "category": "Crops",        "assigned_to": "u5"},
+    {"id": "t3", "title": "Check irrigation",  "category": "Crops",        "assigned_to": "u4"},
+    {"id": "t4", "title": "Repair fence",      "category": "Maintenance",  "assigned_to": "u5"},
+    {"id": "t5", "title": "Inventory check",   "category": "Admin",        "assigned_to": "u3"},
+]
 
-    users_data = [
-        {"id": "emp_david", "name": "David", "username": "david", "password": default_emp_pass, "role": "employee", "avatar": "https://images.unsplash.com/photo-1599566150163-29194dcaad36?w=150&auto=format&fit=crop&q=80"},
-        {"id": "emp_kalyan", "name": "Kalyan", "username": "kalyan", "password": default_emp_pass, "role": "employee", "avatar": "https://images.unsplash.com/photo-1527980965255-d3b416303d12?w=150&auto=format&fit=crop&q=80"},
-        {"id": "emp_selvaraj", "name": "Selvaraj", "username": "selvaraj", "password": default_emp_pass, "role": "employee", "avatar": "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80"},
-        {"id": "emp_savari", "name": "Savari", "username": "savari", "password": default_emp_pass, "role": "employee", "avatar": "https://images.unsplash.com/photo-1633332755192-727a05c4013d?w=150&auto=format&fit=crop&q=80"},
-        {"id": "emp_vishwa", "name": "Vishwa", "username": "vishwa", "password": default_emp_pass, "role": "employee", "avatar": "https://images.unsplash.com/photo-1580489944761-15a19d654956?w=150&auto=format&fit=crop&q=80"},
-        {"id": "emp_mani", "name": "Mani", "username": "mani", "password": default_emp_pass, "role": "employee", "avatar": "https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=150&auto=format&fit=crop&q=80"},
-        {"id": "emp_shanmugam", "name": "Shanmugam", "username": "shanmugam", "password": default_emp_pass, "role": "employee", "avatar": "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=150&auto=format&fit=crop&q=80"},
-        {"id": "mgr_jayanthi", "name": "Jayanthi", "username": "jayanthi", "password": default_mgr_pass, "role": "admin", "avatar": "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150&auto=format&fit=crop&q=80"},
-        {"id": "owner_chairman", "name": "Chairman", "username": "chairman", "password": default_mgr_pass, "role": "owner", "avatar": "https://images.unsplash.com/photo-1560250097-0b93528c311a?w=150&auto=format&fit=crop&q=80"}
-    ]
 
-    for user_data in users_data:
-        user = User(**user_data)
-        db.add(user)
-    
-    db.commit()
+def seed() -> None:
+    db = SessionLocal()
+    try:
+        if db.query(User).first():
+            print("Database already seeded — skipping.")
+            return
 
-    # Create some initial tasks based on assignment mapping
-    # David: vehicles, birds, fish
-    # Kalyan: vehicles
-    # Selvaraj: vehicles
-    # Savari: vehicles, calves
-    # Vishwa: vehicles
-    # Mani: vehicles
-    # Shanmugam: birds, fish, pond
+        employee_pw = secrets.token_urlsafe(12)
+        manager_pw  = secrets.token_urlsafe(12)
+        owner_pw    = secrets.token_urlsafe(12)
 
-    tasks_data = [
-        {"title": "Morning Poultry Feeding", "category": "birds", "assigned_to": "emp_david"},
-        {"title": "Water Line Check", "category": "birds", "assigned_to": "emp_shanmugam"},
-        {"title": "Tractor Refueling", "category": "vehicles", "assigned_to": "emp_kalyan"},
-        {"title": "Delivery Truck Inspection", "category": "vehicles", "assigned_to": "emp_selvaraj"},
-        {"title": "Pond Water Level Check", "category": "pond", "assigned_to": "emp_shanmugam"},
-        {"title": "Calf Milk Replacer Feeding", "category": "calves", "assigned_to": "emp_savari"},
-        {"title": "Fish Pond A-D Feeding", "category": "fish", "assigned_to": "emp_david"},
-        {"title": "Check Water pH", "category": "fish", "assigned_to": "emp_shanmugam"},
-        {"title": "Bike Maintenance", "category": "vehicles", "assigned_to": "emp_vishwa"},
-        {"title": "Car Cleaning", "category": "vehicles", "assigned_to": "emp_mani"},
-    ]
+        role_passwords = {
+            "employee": employee_pw,
+            "manager":  manager_pw,
+            "admin":    manager_pw,
+            "owner":    owner_pw,
+        }
 
-    for i, task_data in enumerate(tasks_data):
-        task = Task(
-            id=f"t_{uuid.uuid4().hex[:8]}",
-            title=task_data["title"],
-            category=task_data["category"],
-            subcategory="Daily Routine",
-            status="pending",
-            assigned_to=task_data["assigned_to"],
-            priority="medium"
-        )
-        db.add(task)
-    
-    db.commit()
-    db.close()
-    print("Database seeded successfully with new production schema!")
+        for u in USERS:
+            db.add(User(
+                id=u["id"],
+                username=u["username"],
+                name=u["name"],
+                role=u["role"],
+                password=get_password_hash(role_passwords[u["role"]]),
+            ))
+
+        db.flush()
+
+        for t in TASKS:
+            db.add(Task(
+                id=t["id"],
+                title=t["title"],
+                category=t["category"],
+                assigned_to=t["assigned_to"],
+            ))
+
+        db.commit()
+
+        print("Seeding complete. Generated passwords (record these now):")
+        print(f"  employees : {employee_pw}")
+        print(f"  managers  : {manager_pw}")
+        print(f"  owners    : {owner_pw}")
+    finally:
+        db.close()
+
 
 if __name__ == "__main__":
-    seed_database()
+    seed()

@@ -1,16 +1,13 @@
 import requests
 import json
 import os
-import sys
-sys.path.append(os.path.dirname(os.path.abspath(__file__)))
-from auth import create_access_token
-
 BASE_URL = "http://localhost:8000"
-MANAGER_USER = "chairman"
-EMPLOYEE_USER = "david"
+MANAGER_USER = "bob_jones"
+EMPLOYEE_USER = "alice_brown"
 
-print(f"Generating token for {MANAGER_USER}...")
-mgr_token = create_access_token(data={"sub": MANAGER_USER})
+print(f"Logging in as Manager {MANAGER_USER}...")
+mgr_login_response = requests.post(f"{BASE_URL}/login", json={"username": MANAGER_USER, "password": "VTdyxqaAB9tIuLRS"})
+mgr_token = mgr_login_response.json()["access_token"]
 
 print("\nCreating a dummy audio file for instruction...")
 dummy_file_path = "dummy_instruction.m4a"
@@ -28,8 +25,9 @@ with open(dummy_file_path, "rb") as f:
 
 print("Upload Response:", upload_response.status_code, upload_response.text)
 
-print(f"\nGenerating token for Employee {EMPLOYEE_USER}...")
-emp_token = create_access_token(data={"sub": EMPLOYEE_USER})
+print(f"\nLogging in as Employee {EMPLOYEE_USER}...")
+emp_login_response = requests.post(f"{BASE_URL}/login", json={"username": EMPLOYEE_USER, "password": "MR4tUb8twpvqDpR_"})
+emp_token = emp_login_response.json()["access_token"]
 
 print("\nEmployee fetching voice instructions...")
 get_response = requests.get(f"{BASE_URL}/instructions/voice", headers={"Authorization": f"Bearer {emp_token}"})
